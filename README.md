@@ -100,7 +100,7 @@ node --test tests/
 
 - `tests/helpers/load-script.mjs`：沙箱載入工具。內含最小 DOM／localStorage 假物件；`fetch` 一律 stub，呼叫就丟錯。
 - `tests/AUDIT-2026-11.md`：2026-11 全站財報範例重算稽核報告。
-- 標為 `todo` 的測試是已知、尚未修正的疑似問題。執行結果會列出來，但不會讓整體失敗。
+- 目前沒有標為 `todo` 的測試；日後若有尚未修正的疑似問題，可用 `test.todo` 記錄，不會讓整體失敗。
 
 ## License
 

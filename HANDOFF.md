@@ -124,7 +124,7 @@ Quiz 用資料驅動：
 
 - `node --test tests/`（只用 Node 內建模組，無 package.json、無依賴）。各檔保護範圍見 README「開發者：自動化檢查」。
 - 測試以 `node:vm` 沙箱載入 `index.html` 主 script，`fetch` 一律 stub；不讀取真實 key，也不發網路請求。
-- `test.todo` 列的是已知、尚未處理的疑似問題；全站範例重算報告在 `tests/AUDIT-2026-11.md`。
+- 目前沒有 `test.todo`；全站範例重算報告與 2026-12 的處理結果在 `tests/AUDIT-2026-11.md`。
 
 ## 10. 待辦 / 下一步
 
