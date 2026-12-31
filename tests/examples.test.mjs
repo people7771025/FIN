@@ -28,9 +28,7 @@ const decimals = s => { const m = /\.(\d+)/.exec(String(s)); return m ? m[1].len
 const roundsTo = (truth, shown, d) => Math.abs(truth - shown) <= 0.5 * 10 ** -d + 1e-9;
 
 // 已知的內容錯誤（以 test.todo 記錄；修正 index.html 後即移除對應項目）
-const KNOWN = {
-  '營業利益 ÷ 利息費用 = 35.3 ÷ 1.5 ≈ 23 倍': '35.3 ÷ 1.5 = 23.53，四捨五入應為 24 倍或寫 23.5 倍'
-};
+const KNOWN = {};
 
 describe('全頁 <code> 算式：等號兩側可計算者，結果需在四捨五入範圍內', () => {
   const UNIT = /億股|億|元／股|元|倍|次|天|年|股/g;
@@ -131,6 +129,69 @@ describe('ch29 實戰演練：宏曜電子（示意）三年財報表', () => {
     assert.deepEqual([inv0, inv1], [inv[1], inv[2]], '存貨應引用與營收相同的最近一年');
     assert.ok(ar1 / ar0 - 1 < g / 100 && inv1 / inv0 - 1 < g / 100);
   });
+});
+
+describe('ch29：股東權益勾稽註與利息保障倍數', () => {
+  const ch29 = section('ch29');
+  const t = table(ch29, '營業收入');
+  test('註解的算式：期初權益 ＋ 淨利 − 上年度股利 × 5 億股，與期末權益的差額', () => {
+    const eq = t['股東權益'], ni = t['稅後淨利'], dps = t['每股現金股利（元）'];
+    const gap = i => eq[i] - (eq[i - 1] + ni[i] - dps[i - 1] * 5);
+    const m = /期初 (\d+) ＋ 淨利 (\d+) − 發放 2024 年股利 (\d+)（([\d.]+) 元 × 5 億股）＝ (\d+)，與期末 (\d+) 相差的 (\d+) 億[^（]*（2024 年同樣算法差 ([\d.]+) 億/.exec(ch29);
+    assert.ok(m, '找不到權益勾稽註');
+    const [, b, n, d, per, sum, e, g25, g24] = m.map(Number);
+    assert.deepEqual([b, n, per, e], [eq[1], ni[2], dps[1], eq[2]]);
+    assert.ok(Math.abs(d - per * 5) < 1e-9 && b + n - d === sum && e - sum === g25);
+    assert.ok(roundsTo(gap(2), g25, 1) && roundsTo(gap(1), g24, 1));
+  });
+  test('利息保障倍數在各處（含題庫）都是同一個數字', () => {
+    const all = [...html.matchAll(/利息保障[^<]{0,4}?([\d.]+) 倍/g)].map(m => m[1]).filter(x => Number(x) > 20);
+    assert.ok(all.length >= 3);
+    for (const x of all) assert.equal(x, '23.5');
+    assert.match(html, /"D": "23\.5 倍"/);
+  });
+});
+
+describe('ch8／ch13／ch22：同一句內的數字彼此吻合', () => {
+  test('ch13：DSO 45→75 天，等於應收與營收成長率推得的結果', () => {
+    const m = /DSO 從 (\d+) 天一路拉到 (\d+) 天，應收帳款 YoY \+(\d+)%、營收只 \+(\d+)%/.exec(section('ch13'));
+    assert.ok(m);
+    const [, a, b, ar, rev] = m.map(Number);
+    assert.ok(Math.abs(a * (1 + ar / 100) / (1 + rev / 100) - b) < 0.5);
+  });
+  test('ch8：流動比 2.5、八成是存貨 → 速動比 0.5', () => {
+    const m = /流動比 ([\d.]+) 看似安全[\s\S]{0,60}八成是存貨[\s\S]{0,20}速動比掉到 ([\d.]+)/.exec(section('ch8'));
+    assert.ok(m);
+    assert.ok(roundsTo(Number(m[1]) * 0.2, Number(m[2]), 1));
+  });
+  test('ch22：三種來客／客單組合相乘都約 +5%', () => {
+    const rows = [...section('ch22').matchAll(/來客 ([+−]?\d+)%、客單 ([+−]?\d+)%/g)].map(m => [num(m[1]), num(m[2])]);
+    assert.ok(rows.length >= 3);
+    for (const [a, b] of rows.slice(0, 3)) assert.equal(Math.round(((1 + a / 100) * (1 + b / 100) - 1) * 100), 5, `${a}/${b}`);
+  });
+});
+
+describe('fin-x3：敏感度數字等於 ch30 範例重算', () => {
+  const dcf = (w, g) => { let s = 0, f = 100; for (let t = 1; t <= 5; t++) { s += f / (1 + w) ** t; if (t < 5) f *= 1.08; } return s + f * (1 + g) / (w - g) / (1 + w) ** 5; };
+  const chg = (w, g) => Math.round((dcf(w, g) / dcf(0.10, 0.03) - 1) * 100);
+  test('WACC ±1%、g∞ ±0.5%、兩者同向', () => {
+    const m = /WACC 從 10% 變 9%，估值約 \+(\d+)%，變 11% 約 −(\d+)%；g∞ 從 3% 變 3\.5%，估值約 \+(\d+)%，變 2\.5% 約 −(\d+)%。[^<]*約 \+(\d+)%／−(\d+)%/.exec(section('fin-x3'));
+    assert.ok(m);
+    assert.deepEqual(m.slice(1).map(Number), [chg(0.09, 0.03), -chg(0.11, 0.03), chg(0.10, 0.035), -chg(0.10, 0.025), chg(0.09, 0.035), -chg(0.11, 0.025)]);
+  });
+  test('擴充章小節編號連續（1、2、3…）', () => {
+    for (const id of ['fin-x1', 'fin-x2', 'fin-x3']) {
+      const n = [...section(id).matchAll(/<h2>(\d+)\. /g)].map(m => Number(m[1]));
+      assert.deepEqual(n, n.map((_, i) => i + 1), id);
+    }
+  });
+});
+
+describe('申報與揭露規定：站內各處說法一致', () => {
+  test('提到年報 3 月底期限的地方，都說明 100 億元以上公司是 75 日內', () => {
+    for (const id of ['ch1', 'ch17', 'ch31']) assert.match(section(id), /100 億元以上[\s\S]{0,40}75 日內/, id);
+  });
+  test('不再說法說會逐字稿可在 MOPS 查到', () => assert.doesNotMatch(page, /逐字稿(?:與簡報可)?在 MOPS/));
 });
 
 describe('ch30 估值落地：DCF 敏感度文字', () => {

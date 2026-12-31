@@ -80,7 +80,7 @@ describe('RatioCalculator：其他手算組合', () => {
       assert.equal(stats['毛利率'], pct(s.gross / s.rev * 100));
       assert.equal(stats['營業利益率'], pct(s.opInc / s.rev * 100));
       assert.equal(stats['淨利率'], pct(s.ni / s.rev * 100));
-      assert.equal(stats['ROE'], pct(s.ni / s.equity * 100));
+      assert.equal(stats['ROE'], s.equity > 0 ? pct(s.ni / s.equity * 100) : '—');
       assert.equal(stats['ROA'], pct(s.ni / s.assets * 100));
       assert.equal(stats['負債比'], pct(s.debt / s.assets * 100));
       assert.equal(stats['流動比'], (s.curAsset / s.curLiab).toFixed(2));
@@ -113,27 +113,22 @@ describe('RatioCalculator：門檻著色邊界（>= 與 > 的口徑）', () => {
 });
 
 describe('RatioCalculator：除以零、缺欄位、極端值', () => {
-  test('營收 0：三個利潤率顯示 0.0%（現行行為：以 0 代替無定義）且不出現 NaN', () => {
-    const { stats, body } = ratio({ rev: 0 });
-    assert.equal(stats['毛利率'], '0.0%');
-    assert.equal(stats['營業利益率'], '0.0%');
-    assert.equal(stats['淨利率'], '0.0%');
-    noBadTokens(body.innerHTML);
-  });
-  test('權益、總資產、流動負債為 0：對應比率為 0 且不出現 NaN/Infinity', () => {
+  test('權益、總資產、流動負債為 0：對應比率顯示「—」、不標色、不出現 NaN/Infinity', () => {
     const { stats, body } = ratio({ equity: 0, assets: 0, curLiab: 0 });
-    assert.equal(stats['ROE'], '0.0%');
-    assert.equal(stats['ROA'], '0.0%');
-    assert.equal(stats['負債比'], '0.0%');
-    assert.equal(stats['流動比'], '0.00');
-    assert.equal(stats['速動比'], '0.00');
+    for (const k of ['ROE', 'ROA', '負債比', '流動比', '速動比']) assert.equal(stats[k], '—', k);
+    const cls = readStatClasses(body.innerHTML);
+    for (const k of ['流動比', '速動比', '負債比']) assert.equal(cls[k], '', k);
     noBadTokens(body.innerHTML);
   });
-  test.todo('疑似 bug：分母為 0 時應顯示「—」而非 0.0%（0.0% 會被誤讀為「毛利率為零」）', () => {
-    assert.equal(ratio({ rev: 0 }).stats['毛利率'], '—');
+  test('營收為 0：三率顯示「—」，不是 0.0%', () => {
+    for (const k of ['毛利率', '營業利益率', '淨利率']) assert.equal(ratio({ rev: 0 }).stats[k], '—', k);
   });
-  test('負權益（資不抵債）：ROE 依公式計算為 230/-100 = -230.0%（現行行為，見「待使用者決定」）', () => {
-    assert.equal(ratio({ equity: -100 }).stats['ROE'], '-230.0%');
+  test('負權益（資不抵債）：ROE 沒有意義，顯示「—」；虧損＋負權益也不會變成綠色的高 ROE', () => {
+    assert.equal(ratio({ equity: -100 }).stats['ROE'], '—');
+    const { stats, body } = ratio({ equity: -100, ni: -100 });
+    assert.equal(stats['ROE'], '—');
+    assert.equal(readStatClasses(body.innerHTML)['ROE'], '');
+    assert.match(body.innerHTML, /權益 ≤ 0，無意義/);
   });
   test('存貨大於流動資產：速動比為負數（現行不檢查輸入一致性）', () => {
     assert.equal(ratio({ curAsset: 100, inv: 170, curLiab: 350 }).stats['速動比'], '-0.20');
@@ -173,7 +168,7 @@ describe('RatioCalculator：除以零、缺欄位、極端值', () => {
     RatioCalculator.render(body, { rev: 1000 });
     const st = readStats(body.innerHTML);
     assert.equal(st['毛利率'], '—');
-    assert.equal(st['ROE'], '0.0%'); // equity 缺 → 分母為 falsy → 以 0 代替
+    assert.equal(st['ROE'], '—');
     for (const v of Object.values(st)) assert.doesNotMatch(v, /NaN|undefined/);
     // 記錄現行行為：輸入框會顯示 value="undefined"（UI 一律從完整 defaults 出發，使用者無法觸發）
     assert.match(body.innerHTML, /data-k="gross" type="number" step="10" value="undefined"/);
@@ -257,16 +252,17 @@ describe('DuPontDecomposer：三因子相乘 = ROE', () => {
     const { vals } = dupont({ ni: 230, rev: 1000, assets: 1800, equity: 1100 });
     assert.equal(vals['ROE'], ratio().stats['ROE']);
   });
-  test('負權益：權益乘數為負，ROE 仍等於 淨利 ÷ 權益（符號一致）', () => {
-    const { vals } = dupont({ ni: 100, rev: 1000, assets: 2000, equity: -500 });
-    assert.equal(vals['權益乘數'], '-4.00');
-    assert.equal(vals['ROE'], '-20.0%');
+  test('負權益：權益乘數與 ROE 顯示「—」，並說明原因', () => {
+    const { vals, body } = dupont({ ni: 100, rev: 1000, assets: 2000, equity: -500 });
+    assert.equal(vals['權益乘數'], '—');
+    assert.equal(vals['ROE'], '—');
+    assert.match(body.innerHTML, /股東權益是 0 或負數/);
   });
   test('權益 0 或總資產 0：不出現 NaN/Infinity', () => {
     noBadTokens(dupont({ ni: 100, rev: 1000, assets: 2000, equity: 0 }).body.innerHTML);
     noBadTokens(dupont({ ni: 100, rev: 1000, assets: 0, equity: 500 }).body.innerHTML);
   });
-  test.todo('疑似 bug：營收為 0 但淨利 ≠ 0 時，ROE 節點（標示「淨利 ÷ 權益」）顯示 0.0%，應為 淨利/權益', () => {
+  test('營收為 0 但淨利 ≠ 0：ROE 仍是 淨利 ÷ 權益', () => {
     const { vals } = dupont({ ni: 100, rev: 0, assets: 2000, equity: 500 });
     assert.equal(vals['ROE'], '20.0%');
   });

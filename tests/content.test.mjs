@@ -173,7 +173,7 @@ describe('③ Quiz 資料', () => {
       assert.equal(new Set(v).size, v.length, q.id);
     }
   });
-  test.todo('待確認：V2 題庫題幹不重複（目前 fin-ch9-s1-g2 與 fin-ch22-s2-g2 同為「存貨週轉率的公式？」）', () => {
+  test('V2 題庫題幹不重複', () => {
     const qs = Object.values(V2.q).map(q => q.question);
     assert.deepEqual(qs.filter((x, i) => qs.indexOf(x) !== i), []);
   });
@@ -271,10 +271,11 @@ describe('⑤ 數量宣稱一致', () => {
     assert.equal(n, 16);
     assert.match(staticHtml, /產業選擇器 16 產業/);
   });
-  test.todo('疑似瑕疵：側欄頁尾仍寫「32 章 + 案例庫 + 11 互動」，與首頁「36 章 · 6 Part」口徑不一', () => {
+  test('側欄頁尾的章數與 Part 數與首頁一致', () => {
     assert.doesNotMatch(staticHtml, /32 章 \+ 案例庫/);
+    assert.match(staticHtml, new RegExp(`<div class="meta">${V2.order.length} 章 · 6 Part`));
   });
-  test.todo('疑似瑕疵：頂欄完成計數靜態寫「/ 36」，但 JS 以可追蹤章節（排除案例庫）計為 35，載入後數字會跳動', () => {
+  test('頂欄完成計數的靜態總數等於 JS 計算的可追蹤章節數（載入後不會跳動）', () => {
     const trackable = sections.filter(s => !['intro', 'cases', 'glossary', 'progress'].includes(s)).length;
     assert.match(staticHtml, new RegExp(`<span class="count">0</span> / ${trackable}<`));
   });

@@ -104,34 +104,36 @@ describe('DividendSimulator：零股利、零／負價格、極端值', () => {
     assert.deepEqual([r.yld, r.payout, r.fill, r.ex, r.total], ['0.0%', '0.0%', '0.0%', '100.0', '0.0']);
     noBadTokens(r.body.innerHTML);
   });
-  test.todo('疑似 bug：零股利時「股利回本年數」顯示 0.0 年（應為「—」或「永不回本」）', () => {
-    assert.notEqual(sim({ dps: 0 }).recover, '0.0 年');
+  test('零股利：「股利回本年數」顯示「—」，不是 0.0 年', () => {
+    assert.equal(sim({ dps: 0 }).recover, '—');
   });
-  test('股價 0：殖利率以 0 代替（現行行為），除息價為負，不出現 NaN', () => {
+  test('股價 0：殖利率與填息顯示「—」，除息價為負，不出現 NaN', () => {
     const r = sim({ price: 0 });
-    assert.equal(r.yld, '0.0%');
+    assert.equal(r.yld, '—');
     assert.equal(r.ex, '-5.0');
-    assert.equal(r.fill, '0.0%');
+    assert.equal(r.fill, '—');
     noBadTokens(r.body.innerHTML);
   });
-  test('股利 ≥ 股價（極端殖利率 100%+）：填息顯示 0.0%（現行行為），除息價 ≤ 0', () => {
+  test('股利 ≥ 股價（極端殖利率 100%+）：填息顯示「—」，除息價 ≤ 0', () => {
     const r = sim({ price: 10, dps: 10 });
     assert.equal(r.yld, '100.0%');
     assert.equal(r.ex, '0.0');
-    assert.equal(r.fill, '0.0%');
+    assert.equal(r.fill, '—');
   });
-  test.todo('疑似 bug：除息參考價 ≤ 0 時，「填息需漲」顯示 0.0%（會被誤讀為不需上漲），應顯示「—」', () => {
+  test('除息參考價 < 0 時，「填息需漲」顯示「—」', () => {
     assert.equal(sim({ price: 10, dps: 12 }).fill, '—');
   });
   test('負股價（不合理輸入）：不丟例外、不出現 NaN', () => {
     const r = sim({ price: -50 });
-    assert.equal(r.yld, '-10.0%');
+    assert.equal(r.yld, '—');
     noBadTokens(r.body.innerHTML);
   });
-  test('EPS 為 0：發放率以 0 代替；EPS 為負：發放率為負數且不標色（現行行為，見「待使用者決定」）', () => {
-    assert.equal(sim({ eps: 0 }).payout, '0.0%');
+  test('EPS ≤ 0：發放率沒有意義，顯示「—」並提醒「沒賺錢還配息」', () => {
+    assert.equal(sim({ eps: 0 }).payout, '—');
     const neg = sim({ eps: -2 });
-    assert.equal(neg.payout, '-250.0%');
+    assert.equal(neg.payout, '—');
+    assert.match(neg.body.innerHTML, /沒賺錢還配息＝動用老本/);
+    assert.doesNotMatch(sim({}).body.innerHTML, /沒賺錢還配息/);
     assert.equal(neg.cls['股利發放率'], '');
   });
   test('極小股價 1e-300 與極大股利 1e300：殖利率溢位以「—」顯示而非 Infinity', () => {

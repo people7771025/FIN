@@ -1,9 +1,9 @@
 // index.html 主程式中純函式的單元測試。執行：node --test tests/
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadInlineScript } from './load-inline-script.mjs';
+import { createBody, loadApp } from './helpers/load-script.mjs';
 
-const fin = loadInlineScript();
+const fin = loadApp().api;
 // vm 沙盒的物件屬於另一個 realm，深比較前先轉成本 realm 的普通物件。
 const plain = v => JSON.parse(JSON.stringify(v));
 const scoreOf = html => Number(/(\d+) \/ 100/.exec(html)[1]);
@@ -167,15 +167,22 @@ describe('CompanyCompare.metrics：兩家公司比較指標', () => {
     assert.equal(r.debtR, 25);
     assert.equal(r.pe, 24);
   });
-  test('分母為 0 時回傳 0，不出現 Infinity / NaN', () => {
+  test('分母 ≤ 0 時回傳 null（畫面顯示「—」），不出現 Infinity / NaN', () => {
     assert.deepEqual(m({ rev: 0, gross: 10, ni: 5, equity: 0, debt: 0, price: 10, eps: 0 }),
-      { gm: 0, nm: 0, roe: 0, debtR: 0, pe: 0 });
+      { gm: null, nm: null, roe: null, debtR: null, pe: null });
   });
-  test('虧損時淨利率與 ROE 為負', () => {
+  test('虧損時淨利率與 ROE 為負、PE 沒有意義', () => {
     const r = m({ rev: 100, gross: 20, ni: -10, equity: 50, debt: 50, price: 10, eps: -1 });
     assert.equal(r.nm, -10);
     assert.equal(r.roe, -20);
-    assert.equal(r.pe, -10);
+    assert.equal(r.pe, null);
+  });
+  test('虧損公司的 PE 顯示「—」，不會被標成比較便宜的一方', () => {
+    const d = plain(fin.CompanyCompare.defaults), body = createBody();
+    fin.CompanyCompare.render(body, { A: { ...d.A, eps: -5 }, B: d.B });
+    const row = /<tr><td>本益比 PE<\/td>([\s\S]*?)<\/tr>/.exec(body.innerHTML)[1];
+    assert.match(row, />—</);
+    assert.doesNotMatch(row, /value pos/);
   });
 });
 

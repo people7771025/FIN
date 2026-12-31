@@ -221,7 +221,7 @@ export function createLocalStorage(initial = {}) {
 const EXPORT_NAMES = [
   'fmt', 'pctf', 'clamp', 'esc', 'scaleY', 'svgChart', 'linePath',
   'RatioCalculator', 'DividendSimulator', 'DuPontDecomposer', 'MarginWaterfall',
-  'TrendVisualizer', 'PEBands', 'EarningsQuality', 'RedFlagScanner', 'CompanyCompare',
+  'TrendVisualizer', 'PEBands', 'EarningsQuality', 'RedFlagScanner', 'CompanyCompare', 'WorksheetTool',
   'LearningPathBuilder', 'QuizReview', 'Quiz', 'LLMAssistant', 'chapterLabel', 'hydrateAll',
   'STORAGE_KEY', 'VISITED_KEY', 'BOOKMARK_KEY', 'COMPLETED_KEY', 'COMPLETED_TS_KEY', 'QUIZ_REVIEW_KEY', 'SKIP_CHAPTERS'
 ];

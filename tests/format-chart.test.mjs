@@ -40,8 +40,8 @@ describe('fmt(n, d)：千分位、小數位', () => {
     assert.equal(fmt('abc'), '—');
     assert.equal(fmt('1234.5', 1), '1,234.5');
   });
-  test.todo('疑似瑕疵：-0.4 取整顯示「-0」（應為「0」）', () => assert.equal(fmt(-0.4), '0'));
-  test.todo('疑似瑕疵：空字串會顯示「0」（isFinite("") 為 true），應視為缺值顯示「—」', () => assert.equal(fmt(''), '—'));
+  test('-0.4 取整顯示「0」，不是「-0」', () => assert.equal(fmt(-0.4), '0'));
+  test('空字串視為缺值，顯示「—」', () => assert.equal(fmt(''), '—'));
 });
 
 describe('pctf(n, d)：百分比字串', () => {
@@ -58,21 +58,23 @@ describe('pctf(n, d)：百分比字串', () => {
   test('null／undefined／NaN／±Infinity → 「—」', () => {
     for (const v of [null, undefined, NaN, Infinity, -Infinity]) assert.equal(pctf(v), '—', String(v));
   });
-  test('四捨五入口徑：toFixed 以二進位實值為準（2.675 實際略小於 2.675 → 2.67）', () => {
-    assert.equal(pctf(2.675, 2), '2.67%');
-    assert.equal(pctf(1.005, 2), '1.00%');
+  test('四捨五入：與 fmt 相同（half-expand），不受二進位誤差影響', () => {
+    assert.equal(pctf(2.675, 2), '2.68%');
+    assert.equal(pctf(1.005, 2), '1.01%');
     assert.equal(pctf(0.125, 2), '0.13%'); // 0.125 可精確表示 → 進位
   });
-  test('巨大數：1e21 以上 toFixed 轉科學記號（現行行為，記錄口徑）', () => {
+  test('巨大數：完整展開、不加千分位、不轉科學記號', () => {
     assert.equal(pctf(1e20, 0), '100000000000000000000%');
-    assert.equal(pctf(1e21), '1e+21%');
+    assert.equal(pctf(1e21), '1000000000000000000000.0%');
   });
-  test.todo('疑似瑕疵：-0.04 顯示「-0.0%」（應為「0.0%」）', () => assert.equal(pctf(-0.04), '0.0%'));
-  test.todo('疑似瑕疵：fmt 與 pctf 半位數進位口徑不一致（fmt(2.675,2)=2.68，pctf(2.675,2)=2.67%）', () => {
+  test('-0.04 顯示「0.0%」，不是「-0.0%」', () => assert.equal(pctf(-0.04), '0.0%'));
+  test('fmt 與 pctf 半位數進位口徑一致', () => {
+    for (const v of [2.675, 1.005, 0.125, -7.25, 12.345]) assert.equal(pctf(v, 2), fmt(v, 2) + '%');
     assert.equal(pctf(2.675, 2), fmt(2.675, 2) + '%');
   });
-  test('pctf 傳入數字字串會丟例外（呼叫端都傳 number；此測試確保呼叫端維持這個前提）', () => {
-    assert.throws(() => pctf('12'), TypeError);
+  test('數字字串會被轉成數字（與 fmt 一致），非數字顯示「—」', () => {
+    assert.equal(pctf('12'), '12.0%');
+    assert.equal(pctf('abc'), '—');
   });
 });
 
@@ -131,8 +133,9 @@ describe('linePath：產生 SVG path d 字串', () => {
     assert.equal(a, b);
     assert.deepEqual(vals, [1, 2, 3]);
   });
-  test.todo('疑似瑕疵：資料含 NaN 時 path 會出現「NaN」（瀏覽器會中斷整條線）；目前頁面資料為靜態預設，使用者無法觸發', () => {
-    assert.doesNotMatch(linePath([1, NaN, 3], 0, 100, 1, 3, 0, 100), /NaN/);
+  test('缺值（NaN／null）處斷線，其餘點位置不變', () => {
+    assert.equal(linePath([1, NaN, 3], 0, 100, 1, 3, 0, 100), 'M0.0 100.0 M100.0 0.0');
+    assert.equal(linePath([1, 2, null, 3], 0, 90, 1, 3, 0, 100), 'M0.0 100.0 L30.0 50.0 M90.0 0.0');
   });
 });
 
